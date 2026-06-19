@@ -169,7 +169,27 @@ docker compose logs celery --tail=30
 
 ---
 
-## Notes
+## Approach
 
+I started by mapping the data model exactly as specified (Category, Product, Store, Inventory, Order, OrderItem), with the `Inventory` unique-together constraint on `(store, product)` enforced at the DB level rather than just in application logic.
+
+For order creation, the core risk is overselling under concurrent requests, so I wrapped the entire flow in `transaction.atomic()` and used `select_for_update()` to lock the relevant inventory rows before checking stock. Stock validation happens for *all* items in the order first; if any item is short, the whole order is marked REJECTED with zero stock deducted — partial fulfillment was deliberately not implemented since the spec implies all-or-nothing.
+
+For listing endpoints (orders, inventory), I prioritized avoiding N+1 queries from the start — using `select_related` for foreign keys and `annotate(Count(...))` for item counts rather than looping and querying per row.
+
+Search and autocomplete were built as separate endpoints since they have different performance profiles: search needs filters/pagination/sorting and isn't called frequently enough to need caching, while autocomplete is high-frequency and benefits heavily from both caching (5 min TTL per query) and rate limiting (to prevent abuse from rapid keystroke-triggered requests).
+
+For the Redis/Celery requirement, I implemented both caching and rate limiting (not just one), plus two Celery tasks instead of one — order confirmation (event-triggered) and a daily inventory summary (schedule-triggered via Celery Beat) — to demonstrate both async patterns the assignment mentions.
+
+Docker Compose ties together five services (web, db, redis, celery worker, celery beat) so the whole stack runs with a single `docker compose up --build`.
+
+## Assumptions
+
+- **No authentication/authorization layer** was implemented, since the assignment scope focuses on data modeling, query optimization, caching, and async processing rather than auth.
+- **Order creation is all-or-nothing** — if any single item in the order has insufficient stock, the entire order is rejected; partial fulfillment is not supported.
+- **`in_stock=true` without a `store_id`** in the search API is interpreted as "in stock in *any* store," not a specific one.
+- **Autocomplete matches only on product title** (not description or category), since the spec asks specifically for "product titles" as the return type.
+- **Seed data prices** are randomly generated within realistic per-category ranges (e.g., Laptops ₹20,000–₹1,50,000) rather than reflecting real product prices.
+- **Inventory "low stock" threshold** for the daily summary task is assumed to be quantity < 10, since the assignment doesn't specify a number.
 - Project apps (`products`, `stores`, `orders`, `search`) are kept flat in the root rather than nested under `apps/`, per implementation preference — functionally equivalent.
 - All monetary values use `DecimalField` to avoid floating-point rounding issues.
