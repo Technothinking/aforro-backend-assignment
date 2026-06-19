@@ -97,6 +97,16 @@ docker compose exec web python manage.py test
 
 ---
 
+## API Documentation (Swagger/OpenAPI)
+
+Interactive API docs are available once the server is running:
+
+- **Swagger UI:** http://localhost:8000/api/docs/
+- **ReDoc:** http://localhost:8000/api/redoc/
+- **Raw OpenAPI schema:** http://localhost:8000/api/schema/
+
+All endpoints can be tested directly from Swagger UI — expand an endpoint, click "Try it out", fill in parameters/body, and click "Execute".
+
 ## API Reference & Sample Requests
 
 ### 1. Create Order

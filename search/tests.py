@@ -40,6 +40,9 @@ class ProductSearchTests(TestCase):
 
 class AutocompleteTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # Redis cache persists outside the test DB, so clear stale results
+
         self.client = APIClient()
         self.category = Category.objects.create(name="Electronics")
         Product.objects.create(title="Laptop Pro", price=Decimal("1000"), category=self.category)

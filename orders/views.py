@@ -7,10 +7,15 @@ from django.db.models import Count
 from stores.models import Store, Inventory
 from products.models import Product
 from .models import Order, OrderItem
+from drf_spectacular.utils import extend_schema
 from .serializers import OrderCreateSerializer, OrderOutputSerializer
 
 
 class OrderCreateView(APIView):
+    @extend_schema(
+        request=OrderCreateSerializer,
+        responses=OrderOutputSerializer,
+    )
     def post(self, request):
         serializer = OrderCreateSerializer(data=request.data)
         if not serializer.is_valid():
@@ -99,6 +104,7 @@ class OrderCreateView(APIView):
 
 
 class StoreOrderListView(APIView):
+    @extend_schema(responses=OrderOutputSerializer(many=True))
     def get(self, request, store_id):
         try:
             store = Store.objects.get(id=store_id)

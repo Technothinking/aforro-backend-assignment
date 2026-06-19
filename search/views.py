@@ -8,11 +8,24 @@ from django.core.cache import cache
 
 from products.models import Product
 from stores.models import Inventory
+from drf_spectacular.utils import extend_schema, OpenApiParameter
 from .serializers import ProductSearchSerializer
 from .filters import ProductFilter
 
 
 class ProductSearchView(APIView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Keyword search"),
+            OpenApiParameter("category", str, description="Filter by category name"),
+            OpenApiParameter("min_price", float, description="Minimum price"),
+            OpenApiParameter("max_price", float, description="Maximum price"),
+            OpenApiParameter("store_id", int, description="Filter by store and include inventory qty"),
+            OpenApiParameter("in_stock", bool, description="Only show in-stock products"),
+            OpenApiParameter("sort", str, description="price | newest | relevance"),
+        ],
+        responses=ProductSearchSerializer(many=True),
+    )
     def get(self, request):
         query = request.query_params.get("q", "").strip()
         category = request.query_params.get("category", "").strip()
@@ -113,6 +126,11 @@ class ProductSearchView(APIView):
 class AutocompleteView(APIView):
     throttle_classes = [AutocompleteRateThrottle]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Search query, min 3 characters", required=True),
+        ],
+    )
     def get(self, request):
         q = request.query_params.get("q", "").strip()
 
